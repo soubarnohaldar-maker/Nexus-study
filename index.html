@@ -1,0 +1,170 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07080f"><title>NEXUS STUDY</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#07080f;--tx:#eef2ff;--mu:#9aa3c0;--ac:#53e6ff;--g:rgba(255,255,255,.06);--l:rgba(255,255,255,.14)}
+.light{--bg:#e9edf8;--tx:#141a2e;--mu:#525c7a;--g:rgba(255,255,255,.6);--l:rgba(40,50,100,.16)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:-20%;z-index:-1;background:radial-gradient(circle at 20% 20%,color-mix(in srgb,var(--ac) 28%,transparent),transparent 35%),radial-gradient(circle at 80% 70%,#7c4dff55,transparent 40%);animation:d 18s ease-in-out infinite alternate}
+@keyframes d{to{transform:translate(6%,-5%) rotate(8deg)}}
+header,nav,.c,dialog{background:linear-gradient(135deg,var(--g),transparent 70%),var(--g);border:1px solid var(--l);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);box-shadow:inset 0 1px 0 var(--l),0 12px 32px #0004}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){header,nav,.c,dialog{background:var(--bg)}}
+header{position:sticky;top:0;z-index:2;display:flex;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;align-items:center}
+header b{letter-spacing:.08em}header input{flex:1;min-width:0}
+main{padding:14px 14px 100px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));align-content:start}
+.c{border-radius:22px;padding:16px;min-width:0;overflow-wrap:anywhere}.w{grid-column:1/-1}
+h2,h3{margin:0 0 10px}small,.mu{color:var(--mu)}
+button,input,select,textarea{font:inherit;color:var(--tx);border:1px solid var(--l);border-radius:14px;padding:9px 12px;background:var(--g);min-height:42px}
+button{cursor:pointer;transition:transform .15s}button:active{transform:scale(.95)}.p{background:linear-gradient(120deg,var(--ac),#9d7bff);color:#07101c;font-weight:700;border:0}
+option{color:#000}textarea{min-height:130px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:3}
+nav button{flex:0 0 auto;font-size:13px}nav .on{border-color:var(--ac);color:var(--ac)}
+@media(min-width:800px){nav{top:0;right:auto;width:180px;flex-direction:column}header,main{margin-left:180px}}
+.r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--l)}.r>span{flex:1;min-width:130px}.bad{color:#ff7d93}
+.bar{height:7px;background:var(--l);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.ring{width:130px;height:130px;border-radius:50%;margin:auto;display:grid;place-items:center;background:radial-gradient(var(--bg) 58%,transparent 60%),conic-gradient(var(--ac) calc(var(--p)*1%),var(--l) 0)}
+.big{font-size:clamp(56px,20vw,120px);text-align:center;font-weight:200;font-variant-numeric:tabular-nums}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal button{padding:4px 0;font-size:13px}.cal .on{border-color:var(--ac)}
+dialog{color:var(--tx);border-radius:24px;width:min(520px,94vw);background-color:var(--bg)}dialog label{display:block;margin:8px 0}dialog :is(input,select,textarea){width:100%}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);z-index:9}iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:16px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><b>NEXUS</b><input id="q" type="search" placeholder="Search everything" aria-label="Global search"><button data-a="bell" id="bell" aria-label="Reminders">🔔</button><button class="p" data-a="add" data-t="task" aria-label="Quick add task">＋</button></header>
+<nav id="nav"></nav><main id="m"></main><dialog id="dl"></dialog><div id="toast" class="c" hidden></div>
+<script>
+const $=s=>document.querySelector(s),P=['Home','Tasks','Study','Focus','Calendar','Notes','Habits','Analytics','Firewall','Settings'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=(d=new Date())=>d.toLocaleDateString('en-CA'),ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return day(d)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const F={
+task:[['title'],['desc','area'],['priority',['Medium','High','Low']],['category'],['due','date']],
+subject:[['title'],['target','number']],
+chapter:[['title'],['subject','sub'],['topics','area'],['done',['No','Yes']],['revise','date']],
+event:[['title'],['date','date'],['time','time'],['kind',['Study','Exam','Deadline']]],
+note:[['title'],['body','area'],['folder'],['tags'],['pinned',['No','Yes']],['fav',['No','Yes']]],
+habit:[['title'],['freq',['Daily','Weekly']]],
+channel:[['title'],['url','url'],['category'],['fav',['No','Yes']],['studyOnly',['Yes','No']]],
+video:[['title'],['url','url'],['subject','sub']]};
+const TYPES=[...Object.keys(F),'session','settings','block'];
+let db,D=[],page='Home',filter='open',month=new Date(),pick=day(),week=false,play='',T;
+const S={id:'settings',type:'settings',theme:'dark',accent:'#53e6ff',focus:25,short:5,long:15,goal:120,monday:'Yes',sound:'Yes'};
+const all=t=>D.filter(x=>x.type===t),cfg=()=>D.find(x=>x.id==='settings')||S;
+function tx(fn){return new Promise((ok,no)=>{const t=db.transaction('items','readwrite');fn(t.objectStore('items'));t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)})}
+async function save(o){try{await tx(s=>s.put(o));D=D.filter(x=>x.id!==o.id).concat(o)}catch(e){toast('Could not save: '+e.message)}}
+async function del(id){try{await tx(s=>s.delete(id));D=D.filter(x=>x.id!==id)}catch(e){toast('Could not delete')}}
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3000)}
+function form(type,item={}){
+const o={...item,id:item.id||uid(),type,created:item.created||Date.now()};
+$('#dl').innerHTML=`<form method="dialog"><h3>${item.id?'Edit':'New'} ${type}</h3>${F[type].map(([k,t])=>{const v=esc(o[k]);let h;
+if(Array.isArray(t)||t==='sub'){const a=t==='sub'?['General',...all('subject').map(s=>s.title)]:t;h=`<select name="${k}">${a.map(x=>`<option ${x===o[k]?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
+else if(t==='area')h=`<textarea name="${k}">${v}</textarea>`;else h=`<input name="${k}" type="${t||'text'}" value="${v}" ${k==='title'||k==='url'||(type==='event'&&k==='date')?'required':''}>`;
+return`<label>${k}${h}</label>`}).join('')}<small id="wc"></small><div class="r"><button class="p">Save</button><button type="button" data-a="close">Close</button></div></form>`;
+const f=$('#dl form'),read=()=>Object.assign(o,Object.fromEntries(new FormData(f)),{modified:Date.now()});
+let timer;const count=()=>{if(type==='note')$('#wc').textContent=`${f.body.value.trim().split(/\s+/).filter(Boolean).length} words. Created ${new Date(o.created).toLocaleString()}`};
+f.oninput=()=>{count();if(type==='note'){clearTimeout(timer);timer=setTimeout(()=>{read();if(o.title)save({...o}).then(render)},500)}};
+f.onsubmit=async e=>{e.preventDefault();clearTimeout(timer);read();if(o.url&&!safe(o.url))return toast('Use a full https:// link');
+if(type==='video'){if(isShort(o.url))return blocked();if(!ytid(o.url))return toast('Unsupported YouTube video link')}
+await save(o);$('#dl').close();render()};
+count();$('#dl').showModal()}
+const safe=u=>{try{return new URL(u).protocol==='https:'}catch{return false}};
+function yt(u){try{const x=new URL(u.includes('://')?u:'https://'+u);return /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(x.hostname)?x:null}catch{return null}}
+const isShort=u=>/^\/shorts(\/|$)/i.test(yt(u)?.pathname||'');
+function ytid(u){const x=yt(u);if(!x||isShort(u))return'';const id=x.hostname.endsWith('youtu.be')?x.pathname.slice(1):x.searchParams.get('v')||(x.pathname.match(/^\/(?:embed|live)\/([^/]+)/)||[])[1];return/^[\w-]{11}$/.test(id||'')?id:''}
+async function blocked(){await save({id:uid(),type:'block',date:day()});$('#dl').innerHTML=`<h2>Shorts blocked</h2><p>${T.end?'Your focus session is running. ':''}Stay with what you planned to learn.</p><button class="p" data-a="go" data-t="Study">Return to study</button>`;if(!$('#dl').open)$('#dl').showModal();render()}
+const btn=(x)=>`<button data-a="edit" data-id="${esc(x.id)}">Edit</button><button data-a="del" data-id="${esc(x.id)}" aria-label="Delete">✕</button>`;
+const card=(h,b,w='')=>`<section class="c ${w}"><h3>${h}</h3>${b}</section>`;
+const add=(t,l)=>`<button class="p" data-a="add" data-t="${t}">Add ${l||t}</button>`;
+const list=(a,fn)=>a.length?a.map(x=>`<div class="r">${fn(x)}</div>`).join(''):'<p class="mu">Nothing here yet.</p>';
+const row=(x,sub,pre='',cls='')=>`${pre}<span class="${cls}">${esc(x.title)}<br><small>${esc(sub)}</small></span>${btn(x)}`;
+const taskRow=x=>row(x,[x.priority,x.category,x.due,x.desc].filter(Boolean).join(', '),`<button data-a="done" data-id="${esc(x.id)}" aria-label="Toggle complete">${x.done?'✅':'⬜'}</button>`,!x.done&&x.due&&x.due<day()?'bad':'');
+const eventRow=x=>row(x,`${x.kind} on ${x.date} ${x.time||''}${x.kind==='Exam'&&x.date>=day()?`, ${Math.round((Date.parse(x.date)-Date.parse(day()))/864e5)} days left`:''}`);
+const mins=(d,sub)=>Math.round(all('session').filter(s=>(!d||s.date>=d)&&(!sub||s.subject===sub)).reduce((a,s)=>a+s.mins,0));
+const bar=(l,p,n)=>`<div class="r"><span>${esc(l)}<div class="bar"><i style="width:${Math.min(100,p||0)}%"></i></div></span><small>${esc(n)}</small></div>`;
+const subjects=()=>list(all('subject'),s=>{const c=all('chapter').filter(x=>x.subject===s.title),n=c.filter(x=>x.done==='Yes').length;return`<span>${bar(s.title,n/c.length*100,`${n}/${c.length} chapters`)}<small>Today ${mins(day(),s.title)}/${+s.target||0} min</small></span>${btn(s)}`});
+const marked=(h,d)=>(h.log||[]).includes(d);
+function streak(h){const w=h.freq==='Weekly',step=w?7:1,hit=i=>{for(let j=i;j<i+step;j++)if(marked(h,ago(j)))return 1};let n=0,i=hit(0)?0:step;while(hit(i)){n++;i+=step}return n+(w?' weeks':' days')}
+const habits=()=>list(all('habit'),h=>row(h,`${h.freq}, streak ${streak(h)}`)+`<div class="cal" style="width:100%">${[6,5,4,3,2,1,0].map(i=>`<button data-a="mark" data-id="${esc(h.id)}" data-t="${ago(i)}" class="${marked(h,ago(i))?'on':''}">${ago(i).slice(8)}${marked(h,ago(i))?' ✓':''}</button>`).join('')}</div>`);
+const clock=()=>{const s=Math.max(0,Math.ceil((T.end?T.end-Date.now():T.left)/1000));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const timerCard=()=>card(T.mode+' timer',`<div class="big" id="clk">${clock()}</div><div class="r"><select id="sub" aria-label="Subject">${['General',...all('subject').map(s=>s.title)].map(x=>`<option ${x===T.subject?'selected':''}>${esc(x)}</option>`).join('')}</select><input id="dur" type="number" min="1" max="240" value="${T.mins}" aria-label="Minutes"></div><div class="r"><button class="p" data-a="start">${T.end?'Pause':'Start / resume'}</button><button data-a="mode" data-t="Focus">Focus</button><button data-a="mode" data-t="Short">Short break</button><button data-a="mode" data-t="Long">Long break</button><button data-a="mode" data-t="${T.mode}">Reset</button><button data-a="full">Full screen</button></div>`,'w');
+const V={
+Home(){const t=all('task'),today=t.filter(x=>x.due===day()||(!x.done&&x.due&&x.due<day())),m=mins(day()),g=+cfg().goal||1,h=new Date().getHours();
+return card(`Good ${h<12?'morning':h<17?'afternoon':'evening'}`,`<p>${new Date().toDateString()}</p><div class="ring" style="--p:${Math.min(100,m/g*100)}"><b>${m}/${g} min</b></div><div class="r">${add('task')}${add('note')}<button data-a="go" data-t="Focus">Start focus</button></div>`)
++card(`Today: ${today.filter(x=>x.done).length}/${today.length} done`,list(today,taskRow))
++card('Deadlines and exams',list(all('event').filter(x=>x.date>=day()&&x.kind!=='Study').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5),eventRow))
++card('Subjects',subjects())+card(`Habits today: ${all('habit').filter(x=>marked(x,day())).length}/${all('habit').length}`,habits())},
+Tasks(){const t=all('task').filter(x=>filter==='all'||(filter==='done'?x.done:filter==='today'?x.due===day():!x.done)),r={High:0,Medium:1,Low:2};
+t.sort(filter==='all'?(a,b)=>r[a.priority]-r[b.priority]:(a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+return card('Tasks',`<div class="r">${add('task')}${['open','today','done','all'].map(f=>`<button data-a="filter" data-t="${f}">${f==='all'?'all by priority':f}</button>`).join('')}</div>`+list(t,taskRow),'w')},
+Study(){return card('Subjects',`<div class="r">${add('subject')}${['CBSE XII','JEE','NATA'].map(p=>`<button data-a="preset" data-t="${p}">${p} preset</button>`).join('')}</div>`+subjects())
++card('Chapters and revision',add('chapter')+list(all('chapter'),c=>row(c,`${c.subject}. ${c.done==='Yes'?'Complete':'In progress'}. Revise ${c.revise||'not set'}. ${c.topics||''}`)))
++card('Study sessions',list(all('session').sort((a,b)=>b.end-a.end).slice(0,15),s=>`<span>${esc(s.subject)}</span><small>${s.date}, ${s.mins} min</small>`))},
+Focus(){return timerCard()+card('Focus statistics',`<p>Today ${mins(day())} min. All time ${mins()} min across ${all('session').length} sessions.</p><small>The end time is kept if the page sleeps. No alarm sounds while the app is closed.</small>`,'w')},
+Calendar(){const y=month.getFullYear(),m=month.getMonth(),mon=cfg().monday==='Yes'?1:0;let start=new Date(y,m,1),n=new Date(y,m+1,0).getDate();if(week){start=new Date(pick+'T12:00');n=7}
+const off=(start.getDay()-mon+7)%7;if(week)start.setDate(start.getDate()-off);
+const items=d=>[...all('event').filter(x=>x.date===d),...all('task').filter(x=>x.due===d)];
+const cells=Array.from({length:n},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);const k=day(d),c=items(k).length+all('session').filter(s=>s.date===k).length+all('chapter').filter(x=>x.revise===k).length;return`<button data-a="pick" data-t="${k}" class="${k===pick?'on':''}">${d.getDate()}<br>${c?'•':'&nbsp;'}</button>`});
+return card(month.toLocaleString('en',{month:'long',year:'numeric'}),`<div class="r"><button data-a="move" data-t="-1">Previous</button><button data-a="week">${week?'Month':'Week'} view</button><button data-a="move" data-t="1">Next</button></div><div class="cal">${(mon?'MTWTFSS':'SMTWTFS').split('').map(x=>`<b>${x}</b>`).join('')}${week?'':'<i></i>'.repeat(off)}${cells.join('')}</div>`,'w')
++card(pick,add('event')+list(items(pick),x=>x.type==='task'?taskRow(x):eventRow(x))+list([...all('session').filter(s=>s.date===pick).map(s=>`Studied ${s.subject}, ${s.mins} min`),...all('chapter').filter(x=>x.revise===pick).map(c=>'Revise '+c.title)],esc),'w')},
+Notes(){return card('Notes',add('note')+list(all('note').sort((a,b)=>((b.pinned==='Yes')-(a.pinned==='Yes'))||(a.folder||'').localeCompare(b.folder||'')||b.modified-a.modified),n=>row(n,`${n.pinned==='Yes'?'📌 ':''}${n.fav==='Yes'?'★ ':''}${n.folder||'Unfiled'}. ${n.tags||''}. Edited ${new Date(n.modified).toLocaleDateString()}`)),'w')},
+Habits(){return card('Habits',add('habit')+habits(),'w')},
+Analytics(){const v=[6,5,4,3,2,1,0].map(i=>all('session').filter(s=>s.date===ago(i)).reduce((a,s)=>a+s.mins,0)),mx=Math.max(1,...v),total=mins(),hs=all('habit');
+const hc=hs.reduce((a,h)=>a+[0,1,2,3,4,5,6].filter(i=>marked(h,ago(i))).length/(h.freq==='Weekly'?1:7),0)/(hs.length||1)*100;
+return card(`Last 7 days: ${mins(ago(6))} min`,`<svg viewBox="0 0 280 130" width="100%" role="img" aria-label="Daily study minutes">${v.map((x,i)=>`<rect x="${i*40+6}" y="${105-x/mx*90}" width="28" height="${x/mx*90}" rx="6" fill="var(--ac)"/><text x="${i*40+20}" y="122" text-anchor="middle" font-size="10" fill="var(--mu)">${ago(6-i).slice(8)}: ${Math.round(x)}m</text>`).join('')}</svg>`)
++card('Totals',`<p>Study and focus time: ${total} min<br>Tasks completed: ${all('task').filter(x=>x.done).length}<br>Focus sessions: ${all('session').length}<br>Shorts blocked: ${all('block').length}</p>${bar('Habit consistency, 7 days',hc,Math.min(100,Math.round(hc))+'%')}`)
++card('By subject',[...new Set(all('session').map(s=>s.subject))].map(s=>bar(s,mins('',s)/total*100,mins('',s)+' min')).join('')||'<p class="mu">Finish a focus session to see this.</p>')},
+Firewall(){return card('Focus Firewall',`<p><small>This filters links inside NEXUS only. It cannot block or measure the YouTube app.</small></p><div class="r"><input id="link" type="url" placeholder="Paste a YouTube link" aria-label="YouTube link"><button class="p" data-a="open">Check and open</button></div><p>Blocked: ${all('block').length}. Saved videos: ${all('video').length}. Focus sessions: ${all('session').length}.</p><button data-a="go" data-t="Focus">Set focus duration and start</button>${play?`<iframe src="https://www.youtube-nocookie.com/embed/${play}?rel=0" title="Study video" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><button data-a="stop">Close player</button>`:''}`,'w')
++card('Study videos',add('video')+list(all('video'),v=>row(v,v.subject,`<button data-a="play" data-id="${esc(v.id)}">Play</button>`)))
++card('Educational channels',add('channel')+list(all('channel').sort((a,b)=>(b.fav==='Yes')-(a.fav==='Yes')),c=>row(c,`${c.fav==='Yes'?'★ ':''}${c.category||''}${c.studyOnly==='Yes'?', study only':''}`)+(T.end||!safe(c.url)||isShort(c.url)?'':`<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--ac)">Visit (leaves NEXUS)</a>`)))},
+Settings(){const c=cfg();return card('Settings',`<form id="set">${[['theme',['dark','light']],['accent','color'],['focus','number'],['short','number'],['long','number'],['goal','number'],['monday',['Yes','No']],['sound',['Yes','No']]].map(([k,t])=>`<label class="r"><span>${{goal:'Daily study target (min)',monday:'Week starts Monday',focus:'Focus minutes',short:'Short break minutes',long:'Long break minutes'}[k]||k}</span>${Array.isArray(t)?`<select name="${k}">${t.map(o=>`<option ${c[k]===o?'selected':''}>${o}</option>`).join('')}</select>`:`<input name="${k}" type="${t}" value="${esc(c[k])}" min="1">`}</label>`).join('')}</form>`)
++card('Your data',`<p><small>Stored only on this device. NEXUS STUDY 2.0.</small></p><div class="r"><button data-a="export">Export backup</button><label>Import backup <input type="file" id="imp" accept=".json"></label><button class="bad" data-a="clear">Clear all data</button></div>`)}};
+function render(){const c=cfg();document.documentElement.classList.toggle('light',c.theme==='light');document.documentElement.style.setProperty('--ac',c.accent);
+$('#nav').innerHTML=P.map(p=>`<button data-a="go" data-t="${p}" class="${p===page?'on':''}">${p==='Firewall'?'Focus Firewall':p}</button>`).join('');
+const q=$('#q').value.toLowerCase();
+$('#m').innerHTML=(navigator.onLine?'':'<div class="c w">Offline. Your data still works; videos need internet.</div>')+(q?card('Search results',list(D.filter(x=>F[x.type]&&JSON.stringify(x).toLowerCase().includes(q)),x=>row(x,x.type)),'w'):V[page]());
+$('#bell').textContent='🔔'+(due().length||'')}
+const due=()=>[...all('task').filter(x=>!x.done&&x.due&&x.due<=day()).map(x=>'Task: '+x.title),...all('event').filter(x=>x.date>=day()&&x.date<=ago(-7)).map(x=>`${x.kind}: ${x.title} (${x.date})`),...all('chapter').filter(x=>x.revise&&x.revise<=day()).map(x=>'Revise: '+x.title)];
+const keep=()=>localStorage.setItem('nexus-timer',JSON.stringify(T));
+function mode(m,n){const mn=n||+cfg()[m.toLowerCase()]||25;T={mode:m,mins:mn,left:mn*60000,end:0,subject:T?.subject||'General'};keep()}
+async function tick(){if(!T.end)return;if(Date.now()<T.end){const c=$('#clk');if(c)c.textContent=clock();return}
+const done=T;mode(done.mode,done.mins);
+if(done.mode==='Focus')await save({id:'s'+done.end,type:'session',subject:done.subject,mins:done.mins,date:day(new Date(done.end)),end:done.end});
+if(cfg().sound==='Yes')try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.start();o.stop(a.currentTime+.4)}catch{}
+toast(done.mode+' timer finished');render()}
+const A={
+go(t){page=t;play='';$('#q').value='';$('#dl').close();location.hash=t;render()},
+add(t){form(t,t==='event'?{date:pick}:t==='task'?{due:day()}:{})},
+edit(_,x){form(x.type,x)},
+async del(_,x){if(confirm(`Delete "${x.title}"?`)){await del(x.id);render()}},
+async done(_,x){await save({...x,done:!x.done});render()},
+async mark(d,x){const l=x.log||[];await save({...x,log:l.includes(d)?l.filter(v=>v!==d):[...l,d]});render()},
+close(){$('#dl').close();render()},
+bell(){$('#dl').innerHTML=`<h3>Reminders</h3>${list(due(),esc)}<button data-a="close">Close</button>`;$('#dl').showModal()},
+filter(t){filter=t;render()},
+async preset(p){const m={'CBSE XII':['Physics','Chemistry','Mathematics','English'],JEE:['Physics','Chemistry','Mathematics'],NATA:['Drawing','General Aptitude','Logical Reasoning']};for(const n of m[p])if(!all('subject').some(s=>s.title===n))await save({id:uid(),type:'subject',title:n,target:30,created:Date.now()});render()},
+move(n){if(week){const d=new Date(pick+'T12:00');d.setDate(d.getDate()+7*n);pick=day(d);month=d}else{month=new Date(month.getFullYear(),month.getMonth()+ +n,1);pick=day(month)}render()},
+week(){week=!week;month=new Date(pick+'T12:00');render()},pick(d){pick=d;render()},
+start(){if(T.end){T.left=Math.max(0,T.end-Date.now());T.end=0}else{T.subject=$('#sub').value;T.end=Date.now()+T.left}keep();render()},
+mode(m){mode(m);render()},
+full(){document.fullscreenElement?document.exitFullscreen():$('#m').requestFullscreen().catch(()=>toast('Full screen unavailable'))},
+open(){const u=$('#link').value.trim();if(isShort(u))return blocked();play=ytid(u);if(!play)toast('Unsupported YouTube video link');render()},
+play(_,x){play=ytid(x.url);if(isShort(x.url))return blocked();render();scrollTo(0,0)},stop(){play='';render()},
+export(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'nexus-study',items:D})],{type:'application/json'}));a.download=`nexus-backup-${day()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
+async clear(){if(confirm('Permanently delete all NEXUS data?')){await tx(s=>s.clear());D=[];mode('Focus');render()}}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.t,D.find(x=>x.id===b.dataset.id))});
+document.addEventListener('change',async e=>{const el=e.target;
+if(el.closest('#set')){await save({...cfg(),[el.name]:el.value});if(['focus','short','long'].includes(el.name)&&!T.end)mode('Focus');render()}
+if(el.id==='dur'&&!T.end){mode(T.mode,Math.max(1,Math.min(240,+el.value||25)));render()}
+if(el.id==='sub'){T.subject=el.value;keep()}
+if(el.id==='imp'&&el.files[0])try{const j=JSON.parse(await el.files[0].text());
+const ok=j.app==='nexus-study'&&Array.isArray(j.items)&&j.items.every(x=>x&&typeof x.id==='string'&&TYPES.includes(x.type)&&(!F[x.type]||typeof x.title==='string')&&(x.type!=='session'||(Number.isFinite(x.mins)&&/^[\d-]{10}$/.test(x.date)))&&(x.type!=='event'||typeof x.date==='string')&&(!x.log||Array.isArray(x.log))&&(x.type!=='settings'||/^#[\da-f]{6}$/i.test(x.accent)));
+if(!ok)return toast('Not a valid NEXUS backup');if(!confirm('Replace current data with this backup?'))return;
+await tx(s=>{s.clear();j.items.forEach(x=>s.put(x))});D=j.items;render();toast('Backup restored')}catch{toast('Import failed')}});
+$('#q').oninput=render;addEventListener('online',render);addEventListener('offline',render);
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(P.includes(h)&&h!==page){page=h;render()}});
+const req=indexedDB.open('nexus-study',1);
+req.onupgradeneeded=()=>req.result.createObjectStore('items',{keyPath:'id'});
+req.onerror=()=>$('#m').textContent='Storage unavailable. Use Chrome outside private mode.';
+req.onsuccess=()=>{db=req.result;const r=db.transaction('items').objectStore('items').getAll();r.onsuccess=async()=>{D=r.result;try{T=JSON.parse(localStorage.getItem('nexus-timer'))}catch{}if(!T)mode('Focus');const h=location.hash.slice(1);if(P.includes(h))page=h;await tick();render();setInterval(tick,500)}};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>toast('Offline setup failed'));
+</script></body></html>
